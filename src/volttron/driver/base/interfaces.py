@@ -164,6 +164,7 @@ from weakref import WeakSet
 
 from .config import PointConfig, RemoteConfig
 from .dynamic_helper import get_module, get_subclasses
+from .interface_discovery import refresh_interfaces
 
 
 _log = logging.getLogger(__name__)
@@ -471,9 +472,17 @@ class BaseInterface(object, metaclass=abc.ABCMeta):
         Returns the subclass of this class in the module located from driver configuration or from the interface name.
         """
         module_name = module if module is not None else f"volttron.driver.interfaces.{driver_type}.{driver_type}"
-        module = get_module(module_name)
-        subclasses = get_subclasses(module, cls)
-        return subclasses[0]
+        try:
+            module = import_module(module_name)
+        except ModuleNotFoundError:
+            # Perhaps installed since the driver started: look again, then let get_module report a real miss.
+            refresh_interfaces()
+            module = get_module(module_name)
+        subclasses = get_subclasses(module, cls, return_all=True)
+        # Prefer a class the module defines itself over one it merely imports (a base, a mixin's companion, another
+        # interface used as a helper), so what the module is named for is what gets instantiated.
+        defined_here = [klass for klass in subclasses if klass.__module__ == module.__name__]
+        return (defined_here or subclasses)[0]
 
     @classmethod
     def unique_remote_id(cls, config_name: str, config: RemoteConfig) -> tuple:
