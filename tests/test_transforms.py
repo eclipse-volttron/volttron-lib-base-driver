@@ -564,3 +564,15 @@ class TestModbusTkParity:
         agent.set_point(T('V'), 100.0)
         agent.set_point(T('P'), 56.78)
         assert agent.interface.raw[T('V')] == 1000 and agent.interface.raw[T('P')] == 5678
+
+
+def test_the_missing_library_message_names_the_command_for_this_volttron_line(monkeypatch):
+    from importlib.metadata import PackageNotFoundError
+    from volttron.driver.base import transforms
+    monkeypatch.setattr(transforms, "distribution", lambda name: object())                 # modular: volttron-core
+    assert transforms.install_command() == "install it with vctl install-lib icm-lib-transforms"
+
+    def monolithic(name):
+        raise PackageNotFoundError(name)
+    monkeypatch.setattr(transforms, "distribution", monolithic)
+    assert "pip install icm-lib-transforms in the VOLTTRON environment" in transforms.install_command()

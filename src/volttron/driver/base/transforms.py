@@ -51,6 +51,7 @@ from __future__ import annotations
 import logging
 
 from dataclasses import dataclass, field
+from importlib.metadata import PackageNotFoundError, distribution
 from typing import Any, Callable, Iterable, Mapping
 
 from .config import DataSource, PointConfig
@@ -65,8 +66,19 @@ except ImportError:                                  # the base driver imports w
 
 _log = logging.getLogger(__name__)
 
+
+
+def install_command() -> str:
+    """How to add icm-lib-transforms to the platform's environment, on the VOLTTRON line this runs on."""
+    try:
+        distribution("volttron-core")
+    except PackageNotFoundError:                     # Monolithic VOLTTRON: pip, in the platform's environment
+        return "install it with pip install icm-lib-transforms in the VOLTTRON environment"
+    return "install it with vctl install-lib icm-lib-transforms"     # modular: recorded in the platform's project
+
+
 NOT_INSTALLED = ("the Transform column needs the icm-lib-transforms package, which is not installed"
-                 " (pip install icm-lib-transforms)")
+                 f"; {install_command()}")
 _TYPE_RANK = {bool: 0, int: 1, float: 2, str: 3}
 
 
